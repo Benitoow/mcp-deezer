@@ -21,6 +21,19 @@ def _clean_env(monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _no_public_api(monkeypatch):
+    """No test reaches api.deezer.com: the public API answers "not found" by default."""
+    from mcp_deezer import public_api
+    from mcp_deezer.errors import ToolError
+
+    async def offline(path):
+        raise ToolError(f"offline: {path}")
+
+    monkeypatch.setattr(public_api, "fetch", offline)
+    yield
+
+
 @pytest.fixture
 def fake_client() -> FakeClient:
     return FakeClient()

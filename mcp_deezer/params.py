@@ -47,7 +47,7 @@ def clean_ids(values: Any, key: str) -> list[str]:
     if values is None:
         return []
     if not isinstance(values, list) or not values:
-        raise ToolError(f"`{key}` must be a non-empty array of Deezer track ids.")
+        raise ToolError(f"`{key}` must be a non-empty array of Deezer ids.")
     seen: set[str] = set()
     cleaned: list[str] = []
     for raw in values:

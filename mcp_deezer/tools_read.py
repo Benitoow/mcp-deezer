@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
+from . import public_api
 from .catalog import CURSOR, ID, LIMIT, OBJECT, PAGE, object_schema, register
 from .client import call
 from .errors import ToolError
 from .formats import (
     album,
     artist,
+    artist_links,
     bio_text,
     edges,
     get,
@@ -21,7 +24,7 @@ from .formats import (
     track,
     track_detail,
 )
-from .params import choice, limit_of, require_id
+from .params import choice, clean_ids, limit_of, require_id
 
 KIND_SECTIONS = {
     "track": "tracks",
@@ -112,8 +115,10 @@ async def search(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     name="get_track",
     title="Get a track",
     description=(
-        "Track details (ISRC, release date, popularity). Lyrics are excluded by default: "
-        "set `include_lyrics` or call get_lyrics."
+        "Track details: all credited artists with ids and roles, album id, ISRC, release "
+        "date, popularity, disc/track number, gain, BPM (when Deezer knows it), cover. "
+        "Deezer has no per-track genre: use get_album or get_album_genres with `album_id`. "
+        "Lyrics are excluded by default: set `include_lyrics` or call get_lyrics."
     ),
     input_schema={
         "type": "object",
@@ -142,6 +147,7 @@ async def get_track(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     if result is None:
         raise ToolError(f"Track {track_id} not found.")
     payload = track_detail(result)
+    payload.update(await public_api.track_extras_for(track_id))
     if args.get("include_lyrics"):
         text = lyrics(get(result, "lyrics"))
         if text:
@@ -232,6 +238,7 @@ async def get_artist(client: Any, args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError(f"Artist {artist_id} not found.")
 
     payload = artist(result)
+    payload.update(artist_links(result))
     if include_tracks:
         payload["top_tracks"] = page_from(get(result, "top_tracks"), track, limit=limit)
     if include_albums:
@@ -246,7 +253,10 @@ async def get_artist(client: Any, args: dict[str, Any]) -> dict[str, Any]:
 @register(
     name="get_album",
     title="Get an album",
-    description="Album details with its tracklist (pageable with `cursor`).",
+    description=(
+        "Album details (genres, label, type, UPC, release date, cover...) with its "
+        "tracklist (pageable with `cursor`)."
+    ),
     input_schema={
         "type": "object",
         "properties": {"album_id": ID, "limit": LIMIT, "cursor": CURSOR},
@@ -266,7 +276,49 @@ async def get_album(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     if result is None:
         raise ToolError(f"Album {album_id} not found.")
     payload = album(result)
+    payload.update(await public_api.album_extras_for(album_id))
     payload["tracks"] = page_from(get(result, "tracks"), track, limit=limit)
+    return payload
+
+
+@register(
+    name="get_album_genres",
+    title="Genres of many albums",
+    description=(
+        "Genres (and UPC, record type) for up to 100 albums in one call, e.g. the "
+        "`album_id`s of your favorite tracks. Deezer only tags albums with genres, "
+        "never tracks. Albums Deezer cannot resolve are listed in `missing`."
+    ),
+    input_schema={
+        "type": "object",
+        "properties": {
+            "album_ids": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[0-9]+$"},
+                "minItems": 1,
+                "maxItems": 100,
+                "description": "Deezer album ids.",
+            }
+        },
+        "required": ["album_ids"],
+        "additionalProperties": False,
+    },
+    output_schema=PAGE,
+    idempotent=True,
+)
+async def get_album_genres(client: Any, args: dict[str, Any]) -> dict[str, Any]:
+    album_ids = clean_ids(args.get("album_ids"), "album_ids")[:100]
+
+    async def one(album_id: str) -> dict[str, Any] | None:
+        try:
+            data = await public_api.fetch(f"album/{album_id}")
+        except ToolError:
+            return None
+        return {"album_id": album_id, "title": data.get("title"), **public_api.album_extras(data)}
+
+    results = await asyncio.gather(*(one(album_id) for album_id in album_ids))
+    payload = page([item for item in results if item is not None])
+    payload["missing"] = [aid for aid, item in zip(album_ids, results, strict=True) if item is None]
     return payload
 
 
