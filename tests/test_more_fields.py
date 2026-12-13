@@ -50,7 +50,9 @@ def test_track_detail_carries_ids_credits_and_bpm(monkeypatch):
             "cover": {"urls": ["https://c/1.jpg"]},
         },
     }
-    result = call("get_track", FakeClient({"get_track": payload}), track_id="3135556")
+    result = call(
+        "get_track", FakeClient({"get_track": payload}), track_id="3135556", include_images=True
+    )
 
     assert result["artist_id"] == "27"
     assert result["album_id"] == "302127"
@@ -62,7 +64,7 @@ def test_track_detail_carries_ids_credits_and_bpm(monkeypatch):
     assert result["gain"] == -9.5
     assert result["atmos"] is True
     assert result["banned_from_recommendations"] is True
-    assert result["cover_url"] == "https://c/1.jpg"
+    assert result["image_url"] == "https://c/1.jpg"
     assert result["bpm"] == 123.4
     assert seen == ["track/3135556"]
 
@@ -97,6 +99,10 @@ def test_album_has_details_and_public_genres(monkeypatch):
         "tracks": connection([track_payload()]),
     }
     result = call("get_album", FakeClient({"get_album": payload}), album_id="302127")
+    assert "image_url" not in result  # images are opt-in
+    result = call(
+        "get_album", FakeClient({"get_album": payload}), album_id="302127", include_images=True
+    )
 
     assert result["genres"] == ["Dance", "Electro"]
     assert result["genre_id"] == 113
@@ -109,7 +115,7 @@ def test_album_has_details_and_public_genres(monkeypatch):
     assert result["fans"] == 900
     assert result["duration"] == 3660 and result["discs_count"] == 1
     assert result["subtypes"] == ["compilation"]
-    assert result["cover_url"] == "https://c/a.jpg"
+    assert result["image_url"] == "https://c/a.jpg"
     assert "explicit" not in result
     assert result["tracks"]["items"][0]["album_id"] == "302127"
 
@@ -128,8 +134,9 @@ def test_artist_links_and_picture():
         artist_id="27",
         include_top_tracks=False,
         include_albums=False,
+        include_images=True,
     )
-    assert result["picture_url"] == "https://p/27.jpg"
+    assert result["image_url"] == "https://p/27.jpg"
     assert result["links"] == {"website": "https://daftpunk.com", "instagram": "daftpunk"}
 
 
@@ -140,11 +147,14 @@ def test_playlist_owner_id_dates_and_fans():
         "picture": {"urls": ["https://p/pl.jpg"]},
         "tracks": connection([]),
     }
-    result = call("get_playlist", FakeClient({"get_playlist": payload}), playlist_id="908622995")
+    client = FakeClient({"get_playlist": payload})
+    result = call("get_playlist", client, playlist_id="908622995")
+    assert "image_url" not in result
+    result = call("get_playlist", client, playlist_id="908622995", include_images=True)
     assert result["owner_id"] == "1"
     assert result["last_modified"] == "2026-12-01T10:00:00Z"
     assert result["fans"] == 3
-    assert result["picture_url"] == "https://p/pl.jpg"
+    assert result["image_url"] == "https://p/pl.jpg"
 
 
 def test_album_genres_batch_dedupes_and_reports_missing(monkeypatch):

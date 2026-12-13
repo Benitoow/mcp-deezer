@@ -17,12 +17,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fields the Pipe API already returned but the server dropped:
   - every track: `artist_id` and `album_id` (so get_artist/get_album can follow up);
   - `get_track`: all `contributors` with ids and roles, `disk_number`, `track_number`,
-    `gain`, `atmos`, `cover_url`, `banned_from_recommendations`;
+    `gain`, `atmos`, `banned_from_recommendations`;
   - albums: `artist_id`, `type`, `label`, `copyright`, `fans`, `explicit`, `duration`,
-    `discs_count`, `subtypes` (live/compilation/karaoke), `cover_url`;
-  - artists: `picture_url`, `banned_from_recommendations`, and `links` (website, socials) in
+    `discs_count`, `subtypes` (live/compilation/karaoke);
+  - artists: `banned_from_recommendations`, and `links` (website, socials) in
     `get_artist`;
-  - playlists: `owner_id`, `last_modified`, `fans`, `picture_url`.
+  - playlists: `owner_id`, `last_modified`, `fans`.
+- `include_images` on get_track, get_album, get_artist and get_playlist adds `image_url`
+  (500x500 cover or picture). Off by default: URLs are long and rarely useful to an agent.
 
 ## 2.0.0 — 2026-11-18
 

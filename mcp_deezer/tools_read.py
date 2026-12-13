@@ -17,6 +17,7 @@ from .formats import (
     edges,
     get,
     history_item,
+    image_url,
     lyrics,
     page,
     page_from,
@@ -116,7 +117,7 @@ async def search(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     title="Get a track",
     description=(
         "Track details: all credited artists with ids and roles, album id, ISRC, release "
-        "date, popularity, disc/track number, gain, BPM (when Deezer knows it), cover. "
+        "date, popularity, disc/track number, gain, BPM (when Deezer knows it). "
         "Deezer has no per-track genre: use get_album or get_album_genres with `album_id`. "
         "Lyrics are excluded by default: set `include_lyrics` or call get_lyrics."
     ),
@@ -128,6 +129,11 @@ async def search(client: Any, args: dict[str, Any]) -> dict[str, Any]:
                 "type": "boolean",
                 "default": False,
                 "description": "Also return the lyrics text (heavy).",
+            },
+            "include_images": {
+                "type": "boolean",
+                "default": False,
+                "description": "Also return `image_url` (500x500 cover or picture).",
             },
         },
         "required": ["track_id"],
@@ -148,6 +154,8 @@ async def get_track(client: Any, args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError(f"Track {track_id} not found.")
     payload = track_detail(result)
     payload.update(await public_api.track_extras_for(track_id))
+    if args.get("include_images"):
+        payload.update(image_url(result))
     if args.get("include_lyrics"):
         text = lyrics(get(result, "lyrics"))
         if text:
@@ -202,6 +210,11 @@ async def get_lyrics(client: Any, args: dict[str, Any]) -> dict[str, Any]:
                 "default": False,
                 "description": "Include the bio (truncated).",
             },
+            "include_images": {
+                "type": "boolean",
+                "default": False,
+                "description": "Also return `image_url` (500x500 cover or picture).",
+            },
             "tracks_cursor": CURSOR,
             "albums_cursor": CURSOR,
         },
@@ -239,6 +252,8 @@ async def get_artist(client: Any, args: dict[str, Any]) -> dict[str, Any]:
 
     payload = artist(result)
     payload.update(artist_links(result))
+    if args.get("include_images"):
+        payload.update(image_url(result))
     if include_tracks:
         payload["top_tracks"] = page_from(get(result, "top_tracks"), track, limit=limit)
     if include_albums:
@@ -254,12 +269,21 @@ async def get_artist(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     name="get_album",
     title="Get an album",
     description=(
-        "Album details (genres, label, type, UPC, release date, cover...) with its "
+        "Album details (genres, label, type, UPC, release date...) with its "
         "tracklist (pageable with `cursor`)."
     ),
     input_schema={
         "type": "object",
-        "properties": {"album_id": ID, "limit": LIMIT, "cursor": CURSOR},
+        "properties": {
+            "album_id": ID,
+            "limit": LIMIT,
+            "cursor": CURSOR,
+            "include_images": {
+                "type": "boolean",
+                "default": False,
+                "description": "Also return `image_url` (500x500 cover or picture).",
+            },
+        },
         "required": ["album_id"],
         "additionalProperties": False,
     },
@@ -277,6 +301,8 @@ async def get_album(client: Any, args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError(f"Album {album_id} not found.")
     payload = album(result)
     payload.update(await public_api.album_extras_for(album_id))
+    if args.get("include_images"):
+        payload.update(image_url(result))
     payload["tracks"] = page_from(get(result, "tracks"), track, limit=limit)
     return payload
 
@@ -328,7 +354,16 @@ async def get_album_genres(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     description="Playlist details with its tracks (pageable with `cursor`).",
     input_schema={
         "type": "object",
-        "properties": {"playlist_id": ID, "limit": LIMIT, "cursor": CURSOR},
+        "properties": {
+            "playlist_id": ID,
+            "limit": LIMIT,
+            "cursor": CURSOR,
+            "include_images": {
+                "type": "boolean",
+                "default": False,
+                "description": "Also return `image_url` (500x500 cover or picture).",
+            },
+        },
         "required": ["playlist_id"],
         "additionalProperties": False,
     },
@@ -345,6 +380,8 @@ async def get_playlist(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     if result is None:
         raise ToolError(f"Playlist {playlist_id} not found.")
     payload = playlist(result)
+    if args.get("include_images"):
+        payload.update(image_url(result))
     payload["tracks"] = page_from(get(result, "tracks"), track, limit=limit)
     return payload
 

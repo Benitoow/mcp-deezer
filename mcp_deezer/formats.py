@@ -170,6 +170,26 @@ def first_url(picture: Any) -> str | None:
     return None
 
 
+def image_url(node: Any) -> dict[str, Any]:
+    """``{"image_url": ...}`` for a track (its album cover), album, artist or playlist.
+
+    Opt-in only (``include_images``): URLs are long and rarely useful to an agent.
+    """
+    data = dump(node)
+    if not isinstance(data, dict):
+        return {}
+    album = data.get("album")
+    for picture in (
+        data.get("cover"),
+        data.get("picture"),
+        album.get("cover") if isinstance(album, dict) else None,
+    ):
+        url = first_url(picture)
+        if url:
+            return {"image_url": url}
+    return {}
+
+
 def _album_title(album: Any) -> str | None:
     if not isinstance(album, dict):
         return None
@@ -214,7 +234,6 @@ def track_detail(node: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         return {}
     result = track(data)
-    album = data.get("album")
     disk_info = data.get("disk_info")
     disk: dict[str, Any] = disk_info if isinstance(disk_info, dict) else {}
     track_id = data.get("id")
@@ -228,7 +247,6 @@ def track_detail(node: Any) -> dict[str, Any]:
             "track_number": disk.get("track_number"),
             "gain": data.get("gain"),
             "atmos": True if data.get("is_atmos") else None,
-            "cover_url": first_url(album.get("cover")) if isinstance(album, dict) else None,
             "deezer_url": f"https://www.deezer.com/track/{track_id}" if track_id else None,
         }
     )
@@ -264,7 +282,6 @@ def artist(node: Any) -> dict[str, Any]:
             "id": data.get("id"),
             "name": data.get("name"),
             "fans": data.get("fans_count") or data.get("nb_fan"),
-            "picture_url": first_url(data.get("picture")),
         }
     )
     if data.get("is_favorite"):
@@ -305,7 +322,6 @@ def album(node: Any) -> dict[str, Any]:
             "copyright": data.get("copyright"),
             "fans": data.get("fans_count"),
             "explicit": True if data.get("is_explicit") else None,
-            "cover_url": first_url(data.get("cover")),
         }
     )
     subtypes = data.get("subtypes")
@@ -334,7 +350,6 @@ def playlist(node: Any) -> dict[str, Any]:
             "duration": data.get("estimated_duration"),
             "last_modified": data.get("last_modification_date"),
             "fans": data.get("fans_count"),
-            "picture_url": first_url(data.get("picture")),
         }
     )
     if data.get("is_private"):
