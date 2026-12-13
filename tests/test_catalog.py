@@ -8,7 +8,7 @@ from mcp_deezer import catalog
 def test_catalog_is_complete_and_unique():
     names = [spec.tool.name for spec in catalog.REGISTRY.values()]
 
-    assert len(names) == 21
+    assert len(names) == 22
     assert len(names) == len(set(names))
 
 
@@ -67,7 +67,7 @@ def test_read_only_mode_hides_write_tools(monkeypatch):
 
     names = [spec.tool.name for spec in catalog.visible_specs()]
 
-    assert len(names) == 16
+    assert len(names) == 17
     assert "delete_playlist" not in names
     assert catalog.get_spec("delete_playlist") is None
     assert catalog.get_spec("get_playlist") is not None

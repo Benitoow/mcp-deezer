@@ -91,6 +91,12 @@ async def close_client() -> None:
             await session.close()
         except Exception:  # pragma: no cover
             logger.debug("session.close() failed", exc_info=True)
+    from . import public_api
+
+    try:
+        await public_api.close()
+    except Exception:  # pragma: no cover
+        logger.debug("public API session close failed", exc_info=True)
 
 
 def _status_of(exc: BaseException) -> int | None:

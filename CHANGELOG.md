@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.1.0 — 2026-12-13
+
+### Added
+
+- `get_album_genres`: genres (plus UPC and record type) for up to 100 albums in one call.
+  Deezer tags albums with genres, never tracks, so this is how to group tracks by genre.
+- `get_album` returns `genres`, `genre_id`, `upc` and `record_type`, and `get_track` returns
+  `bpm` when Deezer knows it. These come from Deezer's public REST API (`api.deezer.com`,
+  no login), throttled and cached; if it fails, the rest of the answer is unchanged.
+- Fields the Pipe API already returned but the server dropped:
+  - every track: `artist_id` and `album_id` (so get_artist/get_album can follow up);
+  - `get_track`: all `contributors` with ids and roles, `disk_number`, `track_number`,
+    `gain`, `atmos`, `banned_from_recommendations`;
+  - albums: `artist_id`, `type`, `label`, `copyright`, `fans`, `explicit`, `duration`,
+    `discs_count`, `subtypes` (live/compilation/karaoke);
+  - artists: `banned_from_recommendations`, and `links` (website, socials) in
+    `get_artist`;
+  - playlists: `owner_id`, `last_modified`, `fans`.
+- `include_images` on get_track, get_album, get_artist and get_playlist adds `image_url`
+  (500x500 cover or picture). Off by default: URLs are long and rarely useful to an agent.
+- `include_genres` on get_favorites (kind `track`) adds each track's album `genres` and
+  `genre_id`, one cached public-API lookup per album (`genres: []` when a track has no album)
+
 ## 2.0.0 — 2026-11-18
 
 This release fixes a class of bugs that made parts of the server silently useless, and reshapes

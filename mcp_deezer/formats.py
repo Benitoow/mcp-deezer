@@ -126,6 +126,70 @@ def main_artist(node: dict[str, Any]) -> str | None:
     return _first_contributor_name(contributors)
 
 
+def main_artist_id(node: dict[str, Any]) -> str | None:
+    """Id of the MAIN contributor, falling back to the first one."""
+    contributors = node.get("contributors")
+    if not isinstance(contributors, dict):
+        return None
+    edge_list = [e for e in contributors.get("edges") or [] if isinstance(e, dict)]
+    for edge in edge_list:
+        if "MAIN" in (edge.get("roles") or []) and get(edge.get("node"), "id"):
+            return str(get(edge.get("node"), "id"))
+    for edge in edge_list:
+        if get(edge.get("node"), "id"):
+            return str(get(edge.get("node"), "id"))
+    return None
+
+
+def contributor_list(node: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every credited artist with its id and roles (MAIN, FEATURED...)."""
+    contributors = node.get("contributors")
+    if not isinstance(contributors, dict):
+        return []
+    result = []
+    for edge in contributors.get("edges") or []:
+        if not isinstance(edge, dict) or not isinstance(edge.get("node"), dict):
+            continue
+        result.append(
+            _present(
+                {
+                    "id": edge["node"].get("id"),
+                    "name": edge["node"].get("name"),
+                    "roles": edge.get("roles"),
+                }
+            )
+        )
+    return result
+
+
+def first_url(picture: Any) -> str | None:
+    """First URL of a cover/picture node (the client asks Deezer for 500x500)."""
+    urls = picture.get("urls") if isinstance(picture, dict) else None
+    if isinstance(urls, list) and urls and isinstance(urls[0], str):
+        return urls[0]
+    return None
+
+
+def image_url(node: Any) -> dict[str, Any]:
+    """``{"image_url": ...}`` for a track (its album cover), album, artist or playlist.
+
+    Opt-in only (``include_images``): URLs are long and rarely useful to an agent.
+    """
+    data = dump(node)
+    if not isinstance(data, dict):
+        return {}
+    album = data.get("album")
+    for picture in (
+        data.get("cover"),
+        data.get("picture"),
+        album.get("cover") if isinstance(album, dict) else None,
+    ):
+        url = first_url(picture)
+        if url:
+            return {"image_url": url}
+    return {}
+
+
 def _album_title(album: Any) -> str | None:
     if not isinstance(album, dict):
         return None
@@ -152,7 +216,9 @@ def track(node: Any) -> dict[str, Any]:
             "id": data.get("id"),
             "title": data.get("title"),
             "artist": main_artist(data),
+            "artist_id": main_artist_id(data),
             "album": _album_title(data.get("album")),
+            "album_id": get(data.get("album"), "id"),
             "duration": data.get("duration"),
             "explicit": True if data.get("is_explicit") else None,
         }
@@ -168,18 +234,25 @@ def track_detail(node: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         return {}
     result = track(data)
-    album = data.get("album")
+    disk_info = data.get("disk_info")
+    disk: dict[str, Any] = disk_info if isinstance(disk_info, dict) else {}
     track_id = data.get("id")
     details = _present(
         {
+            "contributors": contributor_list(data),
             "isrc": data.get("isrc"),
             "release_date": data.get("release_date"),
             "popularity": data.get("popularity"),
-            "album_id": album.get("id") if isinstance(album, dict) else None,
+            "disk_number": disk.get("disk_number"),
+            "track_number": disk.get("track_number"),
+            "gain": data.get("gain"),
+            "atmos": True if data.get("is_atmos") else None,
             "deezer_url": f"https://www.deezer.com/track/{track_id}" if track_id else None,
         }
     )
     result.update(details)
+    if data.get("is_banned_from_recommendation"):
+        result["banned_from_recommendations"] = True
     return result
 
 
@@ -213,7 +286,21 @@ def artist(node: Any) -> dict[str, Any]:
     )
     if data.get("is_favorite"):
         result["is_favorite"] = True
+    if data.get("is_banned_from_recommendation"):
+        result["banned_from_recommendations"] = True
     return result
+
+
+def artist_links(node: Any) -> dict[str, Any]:
+    """Website and social links (only get_artist asks Deezer for them)."""
+    data = dump(node)
+    social = data.get("social") if isinstance(data, dict) else None
+    if not isinstance(social, dict):
+        return {}
+    links = _present(
+        {key: social.get(key) for key in ("website", "twitter", "facebook", "instagram")}
+    )
+    return {"links": links} if links else {}
 
 
 def album(node: Any) -> dict[str, Any]:
@@ -225,10 +312,23 @@ def album(node: Any) -> dict[str, Any]:
             "id": data.get("id"),
             "title": data.get("display_title") or data.get("title"),
             "artist": _first_contributor_name(dump(data.get("contributors"))),
+            "artist_id": main_artist_id(data),
+            "type": data.get("type_"),
             "tracks_count": data.get("tracks_count") or data.get("nb_tracks"),
+            "discs_count": data.get("discs_count"),
+            "duration": data.get("duration"),
             "release_date": data.get("release_date"),
+            "label": data.get("label"),
+            "copyright": data.get("copyright"),
+            "fans": data.get("fans_count"),
+            "explicit": True if data.get("is_explicit") else None,
         }
     )
+    subtypes = data.get("subtypes")
+    if isinstance(subtypes, dict):
+        flags = [name for name in ("live", "compilation", "karaoke") if subtypes.get(f"is_{name}")]
+        if flags:
+            result["subtypes"] = flags
     if data.get("is_favorite"):
         result["is_favorite"] = True
     return result
@@ -245,8 +345,11 @@ def playlist(node: Any) -> dict[str, Any]:
             "title": data.get("title"),
             "description": data.get("description"),
             "owner": owner.get("name") if isinstance(owner, dict) else owner,
+            "owner_id": owner.get("id") if isinstance(owner, dict) else None,
             "tracks_count": data.get("estimated_tracks_count") or data.get("nb_tracks"),
             "duration": data.get("estimated_duration"),
+            "last_modified": data.get("last_modification_date"),
+            "fans": data.get("fans_count"),
         }
     )
     if data.get("is_private"):

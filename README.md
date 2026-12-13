@@ -3,7 +3,7 @@
 # mcp-deezer
 
 **Unofficial Deezer MCP server for AI agents** — search music, manage playlists and favorites,
-and reach your personalized discovery through **21 tools**.
+and reach your personalized discovery through **22 tools**.
 
 [![PyPI](https://img.shields.io/pypi/v/mcp-deezer.svg)](https://pypi.org/project/mcp-deezer/) [![CI](https://github.com/Benitoow/mcp-deezer/actions/workflows/ci.yml/badge.svg)](https://github.com/Benitoow/mcp-deezer/actions/workflows/ci.yml) [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/) [![License: MIT](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
@@ -13,7 +13,7 @@ and reach your personalized discovery through **21 tools**.
 
 ## Highlights
 
-- **21 tools, fully typed** — every tool ships an `outputSchema` and MCP annotations, so clients
+- **22 tools, fully typed** — every tool ships an `outputSchema` and MCP annotations, so clients
   can validate results and gate the five write tools.
 - **One response envelope** — every list answers `{items, count, total, next_cursor}`; paging is a
   `cursor` argument, not a guess.
@@ -29,7 +29,12 @@ authenticated browser session, so there is no developer app to register and no A
 
 ```text
 MCP client  ── stdio / JSON-RPC ──▶  mcp-deezer  ── Pipe GraphQL (ARL) ──▶  Deezer
+                                                 └─ public REST API (no login) ──▶  api.deezer.com
 ```
+
+Genres, UPC, record type and BPM only exist in Deezer's public REST API, which needs no
+login: `get_album`, `get_track` and `get_album_genres` call it, throttled under its
+50-requests-per-5-seconds quota and cached in memory.
 
 > [!NOTE]
 > The API is unofficial and can change without notice. This project is not affiliated with or
@@ -123,7 +128,8 @@ arguments, and returns a structured object.
 | `get_track` | Track details; lyrics only with `include_lyrics` |
 | `get_lyrics` | Lyrics text and credits for one track |
 | `get_artist` | Artist + optional top tracks, albums and bio |
-| `get_album` | Album + tracklist (pageable) |
+| `get_album` | Album + tracklist (pageable), with genres, label, UPC and type |
+| `get_album_genres` | Genres of up to 100 albums in one call (Deezer tags albums, not tracks) |
 | `get_playlist` | Playlist + tracks (pageable) |
 | `get_charts` | Country or worldwide charts, one category with `kind` |
 | `get_similar_tracks` | Tracks similar to a track |
@@ -132,7 +138,7 @@ arguments, and returns a structured object.
 | `get_recommendations` | Recommended playlists, new releases, artists, hot tracks |
 | `get_recently_played` | Recently played **containers** (album, playlist, artist, Flow) |
 | `get_user_charts` | Your top tracks, artists or albums |
-| `get_favorites` | Your liked tracks, albums, artists or playlists (`kind`) |
+| `get_favorites` | Your liked tracks, albums, artists or playlists (`kind`); `include_genres` for tracks |
 | `get_playlists` | Your playlists |
 
 ### Write

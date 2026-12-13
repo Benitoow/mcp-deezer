@@ -32,7 +32,9 @@ def test_search_returns_only_the_requested_category():
         "id": "3135556",
         "title": "One More Time",
         "artist": "Daft Punk",
+        "artist_id": "27",
         "album": "Discovery",
+        "album_id": "302127",
         "duration": 320,
     }
     assert client.calls_of("search") == [{"query": "daft punk", "tracks_first": 20}]

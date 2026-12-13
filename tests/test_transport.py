@@ -57,7 +57,7 @@ def test_list_tools_over_the_wire(monkeypatch):
     result = _run(monkeypatch, scenario)
 
     names = [tool.name for tool in result.tools]
-    assert len(names) == 21
+    assert len(names) == 22
     assert all(tool.annotations is not None for tool in result.tools)
 
 
@@ -107,7 +107,7 @@ def test_read_only_mode_over_the_wire(monkeypatch):
 
     tools, call = _run(monkeypatch, scenario)
 
-    assert len(tools.tools) == 16
+    assert len(tools.tools) == 17
     assert "delete_playlist" not in [tool.name for tool in tools.tools]
     assert call.is_error is True
 
