@@ -25,6 +25,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - playlists: `owner_id`, `last_modified`, `fans`.
 - `include_images` on get_track, get_album, get_artist and get_playlist adds `image_url`
   (500x500 cover or picture). Off by default: URLs are long and rarely useful to an agent.
+- `include_genres` on get_favorites (kind `track`) adds each track's album `genres` and
+  `genre_id`, one cached public-API lookup per album (`genres: []` when a track has no album)
 
 ## 2.0.0 — 2026-11-18
 

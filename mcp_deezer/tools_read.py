@@ -600,7 +600,8 @@ async def get_user_charts(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     title="Your favorites",
     description=(
         "Your liked tracks, albums, artists or playlists, one `kind` per call. "
-        "Page with `cursor` (a previous `next_cursor`)."
+        "Page with `cursor` (a previous `next_cursor`). For tracks, set "
+        "`include_genres` to get each track's album genres in the same call."
     ),
     input_schema={
         "type": "object",
@@ -613,6 +614,14 @@ async def get_user_charts(client: Any, args: dict[str, Any]) -> dict[str, Any]:
             },
             "limit": LIMIT,
             "cursor": CURSOR,
+            "include_genres": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "kind `track` only: add `genres` (and `genre_id`) from each track's "
+                    "album. One lookup per new album, so the first pages are slower."
+                ),
+            },
         },
         "additionalProperties": False,
     },
@@ -630,7 +639,22 @@ async def get_favorites(client: Any, args: dict[str, Any]) -> dict[str, Any]:
     favorites = get(result, "user_favorites")
     if favorites is None:
         raise ToolError("Deezer returned no favorites for this account.")
-    return page_from(get(favorites, section), formatter, limit=limit)
+    payload = page_from(get(favorites, section), formatter, limit=limit)
+    if kind == "track" and args.get("include_genres"):
+        await _add_album_genres(payload["items"])
+    return payload
+
+
+async def _add_album_genres(items: list[dict[str, Any]]) -> None:
+    """Each album is looked up once; public_api caches and throttles the calls."""
+    album_ids = list(dict.fromkeys(i["album_id"] for i in items if i.get("album_id")))
+    extras = await asyncio.gather(*(public_api.album_extras_for(a) for a in album_ids))
+    by_album = dict(zip(album_ids, extras, strict=True))
+    for item in items:
+        extra = by_album.get(item.get("album_id") or "", {})
+        item["genres"] = extra.get("genres", [])
+        if "genre_id" in extra:
+            item["genre_id"] = extra["genre_id"]
 
 
 @register(

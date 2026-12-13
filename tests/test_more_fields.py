@@ -258,3 +258,28 @@ def test_new_fields_exist_on_the_client_models(module, model, fields):
     cls = getattr(importlib.import_module(f"deezer_python_gql.generated.{module}"), model)
     for field in fields:
         assert field in cls.model_fields, f"{model}.{field} is gone from deezer-python-gql"
+
+
+def test_favorite_tracks_get_album_genres_once_per_album(monkeypatch):
+    seen = public(monkeypatch, {"album/302127": PUBLIC_ALBUM})
+    orphan = track_payload("9", "Ghost sYMbOL")
+    del orphan["album"]
+    tracks = [track_payload(), track_payload("3135557", "Aerodynamic"), orphan]
+    client = FakeClient({"get_favorite_tracks": {"user_favorites": {"tracks": connection(tracks)}}})
+
+    items = call("get_favorites", client, kind="track", include_genres=True)["items"]
+
+    assert seen == ["album/302127"]
+    assert [i["genres"] for i in items] == [["Dance", "Electro"], ["Dance", "Electro"], []]
+    assert items[0]["genre_id"] == 113 and "genre_id" not in items[2]
+
+
+def test_favorites_skip_genres_by_default(monkeypatch):
+    seen = public(monkeypatch, {})
+    client = FakeClient(
+        {"get_favorite_tracks": {"user_favorites": {"tracks": connection([track_payload()])}}}
+    )
+
+    items = call("get_favorites", client, kind="track")["items"]
+
+    assert seen == [] and "genres" not in items[0]

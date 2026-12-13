@@ -138,7 +138,7 @@ arguments, and returns a structured object.
 | `get_recommendations` | Recommended playlists, new releases, artists, hot tracks |
 | `get_recently_played` | Recently played **containers** (album, playlist, artist, Flow) |
 | `get_user_charts` | Your top tracks, artists or albums |
-| `get_favorites` | Your liked tracks, albums, artists or playlists (`kind`) |
+| `get_favorites` | Your liked tracks, albums, artists or playlists (`kind`); `include_genres` for tracks |
 | `get_playlists` | Your playlists |
 
 ### Write
